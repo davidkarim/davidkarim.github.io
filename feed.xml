@@ -1,4 +1,156 @@
-<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" ><generator uri="https://jekyllrb.com/" version="4.3.4">Jekyll</generator><link href="https://dkarim.com/feed.xml" rel="self" type="application/atom+xml" /><link href="https://dkarim.com/" rel="alternate" type="text/html" /><updated>2026-11-08T05:54:48+00:00</updated><id>https://dkarim.com/feed.xml</id><title type="html">David Karim - DevOps Engineer</title><subtitle>I am a professional with over 20 years of experience in the field of tech and telecommunications.</subtitle><entry><title type="html">OAuth, Authentication vs Authorization, and Google Login in Next.js</title><link href="https://dkarim.com/oauth-authentication-vs-authorization-and-google-login-in-nextjs/" rel="alternate" type="text/html" title="OAuth, Authentication vs Authorization, and Google Login in Next.js" /><published>2026-11-08T00:00:00+00:00</published><updated>2026-11-08T00:00:00+00:00</updated><id>https://dkarim.com/oauth-authentication-vs-authorization-and-google-login-in-nextjs</id><content type="html" xml:base="https://dkarim.com/oauth-authentication-vs-authorization-and-google-login-in-nextjs/"><![CDATA[<p><img src="/assets/images/2026-11-08-oauth-authentication-vs-authorization-and-google-login-in-nextjs/header.jpg" alt="" style="border-radius: 20px;" /></p>
+<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" ><generator uri="https://jekyllrb.com/" version="4.3.4">Jekyll</generator><link href="https://dkarim.com/feed.xml" rel="self" type="application/atom+xml" /><link href="https://dkarim.com/" rel="alternate" type="text/html" /><updated>2026-12-01T21:06:04+00:00</updated><id>https://dkarim.com/feed.xml</id><title type="html">David Karim - DevOps Engineer</title><subtitle>I am a professional with over 20 years of experience in the field of tech and telecommunications.</subtitle><entry><title type="html">RSA-2048 Encryption Explained</title><link href="https://dkarim.com/rsa-2048-encryption-explained/" rel="alternate" type="text/html" title="RSA-2048 Encryption Explained" /><published>2026-12-01T00:00:00+00:00</published><updated>2026-12-01T00:00:00+00:00</updated><id>https://dkarim.com/rsa-2048-encryption-explained</id><content type="html" xml:base="https://dkarim.com/rsa-2048-encryption-explained/"><![CDATA[<p><img src="/assets/images/2026-12-01-rsa-2048-encryption-explained/rsa-2048-encryption-hero.jpg" alt="" style="border-radius: 20px;" /></p>
+
+<h2 id="introduction">Introduction</h2>
+
+<p>Last week the cryptography world had a scare. Unverified claims circulated that RSA-2048 — the public-key algorithm that still protects a huge amount of web traffic, email, and software signatures — might have been broken. Germany’s Federal Office for Information Security (BSI) said its experts were <a href="https://www.channelnewsasia.com/business/german-cybersecurity-agency-examines-claim-rsa-2048-encryption-was-cracked-6593351">reviewing those claims</a>, and the story spread quickly through the tech press.</p>
+
+<p>As of this week, there is no public evidence that it happened. <a href="https://www.nature.com/articles/d41586-026-03875-6">Nature reported</a> that as of December 1, 2026, there was no indication RSA encryption had been broken. What did come out, on November 30, was a <a href="https://www.nature.com/articles/d41586-026-03913-3">separate, theoretical result from Anthropic</a> against certain structured-lattice post-quantum schemes — not RSA. Researchers have been quick to say that result is not a practical break of anything currently deployed.</p>
+
+<p>Even so, the episode is a useful reminder. RSA is still the quiet workhorse of a lot of internet security, and the longer-term question — what happens when a large quantum computer can run Shor’s algorithm — has not gone away. I thought this was a good moment to walk through how RSA-2048 actually works, in plain English, with the math and a couple of Python examples.</p>
+
+<h2 id="the-padlock-analogy">The padlock analogy</h2>
+
+<p>RSA is a public-key, or asymmetric, cryptosystem. That means the key you use to lock a message is not the same as the key you use to unlock it.</p>
+
+<p>A useful picture is a padlock. I can manufacture a pile of open padlocks and hand them out to anyone. Those open padlocks are my <em>public key</em>. You put a message in a box, snap one of my padlocks shut, and send me the box. Anyone can lock it. Only I have the physical key that opens the padlock — that is my <em>private key</em> — so only I can read what you sent.</p>
+
+<p>In RSA terms:</p>
+
+<ul>
+  <li>The <strong>public key</strong> is a pair <code class="language-plaintext highlighter-rouge">(n, e)</code>. Anyone can use it to encrypt.</li>
+  <li>The <strong>private key</strong> includes <code class="language-plaintext highlighter-rouge">d</code> (and, in practice, the secret primes used to build <code class="language-plaintext highlighter-rouge">n</code>). Only the owner should ever have it, and only it can decrypt.</li>
+</ul>
+
+<p>The clever part is that I can publish the padlock without giving away the key. The reason that works is a math problem that is easy to do in one direction and extremely hard to reverse.</p>
+
+<h2 id="why-factoring-is-the-hard-problem">Why factoring is the hard problem</h2>
+
+<p>Start with two large prime numbers, <code class="language-plaintext highlighter-rouge">p</code> and <code class="language-plaintext highlighter-rouge">q</code>. Multiplying them is easy:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>n = p * q
+</code></pre></div></div>
+
+<p>The result, <code class="language-plaintext highlighter-rouge">n</code>, is the modulus. It is part of the public key, so anyone can see it. Recovering <code class="language-plaintext highlighter-rouge">p</code> and <code class="language-plaintext highlighter-rouge">q</code> from <code class="language-plaintext highlighter-rouge">n</code> alone is the integer factorization problem. For small numbers this is trivial. For the size of primes used in RSA-2048, there is no known practical method on a classical computer.</p>
+
+<p>That hardness is the foundation. If an attacker can factor <code class="language-plaintext highlighter-rouge">n</code>, they can reconstruct the private key and read (or forge) whatever that key was meant to protect. If they cannot factor <code class="language-plaintext highlighter-rouge">n</code>, the padlock stays shut.</p>
+
+<h2 id="generating-a-key-pair">Generating a key pair</h2>
+
+<p>Here is the actual key-generation recipe, stripped down to the essential steps.</p>
+
+<ol>
+  <li>Choose two random primes, <code class="language-plaintext highlighter-rouge">p</code> and <code class="language-plaintext highlighter-rouge">q</code>.</li>
+  <li>Compute the modulus: <code class="language-plaintext highlighter-rouge">n = p * q</code>.</li>
+  <li>Compute Euler’s totient: <code class="language-plaintext highlighter-rouge">phi(n) = (p - 1) * (q - 1)</code>. This value is secret, because it is built from <code class="language-plaintext highlighter-rouge">p</code> and <code class="language-plaintext highlighter-rouge">q</code>.</li>
+  <li>Choose a public exponent <code class="language-plaintext highlighter-rouge">e</code>. In almost every real system this is <code class="language-plaintext highlighter-rouge">65537</code>. It needs to be coprime to <code class="language-plaintext highlighter-rouge">phi(n)</code> so that a modular inverse exists.</li>
+  <li>Compute the private exponent <code class="language-plaintext highlighter-rouge">d</code> as the inverse of <code class="language-plaintext highlighter-rouge">e</code> modulo <code class="language-plaintext highlighter-rouge">phi(n)</code>: <code class="language-plaintext highlighter-rouge">d = e^-1 mod phi(n)</code>. In Python that is just <code class="language-plaintext highlighter-rouge">pow(e, -1, phi)</code>.</li>
+</ol>
+
+<p>The public key is <code class="language-plaintext highlighter-rouge">(n, e)</code>. The private key is <code class="language-plaintext highlighter-rouge">d</code> (along with <code class="language-plaintext highlighter-rouge">n</code>, and usually <code class="language-plaintext highlighter-rouge">p</code> and <code class="language-plaintext highlighter-rouge">q</code> as well, which let implementations decrypt faster).</p>
+
+<p>Why <code class="language-plaintext highlighter-rouge">65537</code>? It is a Fermat prime (<code class="language-plaintext highlighter-rouge">2^16 + 1</code>), it is large enough to avoid some attacks that work against tiny exponents such as <code class="language-plaintext highlighter-rouge">3</code>, and it has only two bits set, which makes the public-key operation — raising a message to the power <code class="language-plaintext highlighter-rouge">e</code> — relatively fast.</p>
+
+<h2 id="encryption-and-decryption">Encryption and decryption</h2>
+
+<p>Treat the message as an integer <code class="language-plaintext highlighter-rouge">m</code> that is smaller than <code class="language-plaintext highlighter-rouge">n</code>. Then:</p>
+
+<ul>
+  <li>Encrypt with the public key: <code class="language-plaintext highlighter-rouge">c = m^e mod n</code></li>
+  <li>Decrypt with the private key: <code class="language-plaintext highlighter-rouge">m = c^d mod n</code></li>
+</ul>
+
+<p>That is the whole core of textbook RSA. The reason decryption works is number theory: because <code class="language-plaintext highlighter-rouge">d</code> is the inverse of <code class="language-plaintext highlighter-rouge">e</code> modulo <code class="language-plaintext highlighter-rouge">phi(n)</code>, Euler’s theorem gives you <code class="language-plaintext highlighter-rouge">m</code> back.</p>
+
+<p>As we will see later, nobody should use those two formulas by themselves on a real message. The math is right; the raw scheme is not safe. But it is the right place to start, and a tiny example makes it concrete.</p>
+
+<h2 id="a-tiny-python-demo-not-for-real-use">A tiny Python demo (not for real use)</h2>
+
+<p>The primes below are toys. A 2048-bit modulus is hundreds of digits long. These two are two digits each, which means a laptop can factor <code class="language-plaintext highlighter-rouge">n</code> instantly. This is only here to show the moving parts.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># Educational only — NOT for real use.
+# These primes are tiny on purpose and provide no security.
+</span>
+<span class="n">p</span> <span class="o">=</span> <span class="mi">61</span>
+<span class="n">q</span> <span class="o">=</span> <span class="mi">53</span>
+<span class="n">n</span> <span class="o">=</span> <span class="n">p</span> <span class="o">*</span> <span class="n">q</span>                          <span class="c1"># 3233
+</span><span class="n">phi</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>            <span class="c1"># 3120
+</span><span class="n">e</span> <span class="o">=</span> <span class="mi">65537</span>
+<span class="n">d</span> <span class="o">=</span> <span class="nf">pow</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">phi</span><span class="p">)</span>                <span class="c1"># 2753
+</span>
+<span class="n">message</span> <span class="o">=</span> <span class="mi">42</span>                       <span class="c1"># must be an integer &lt; n
+</span><span class="n">ciphertext</span> <span class="o">=</span> <span class="nf">pow</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>    <span class="c1"># 2557
+</span><span class="n">plaintext</span> <span class="o">=</span> <span class="nf">pow</span><span class="p">(</span><span class="n">ciphertext</span><span class="p">,</span> <span class="n">d</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>  <span class="c1"># 42
+</span>
+<span class="nf">print</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">phi</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span>
+<span class="nf">print</span><span class="p">(</span><span class="n">ciphertext</span><span class="p">,</span> <span class="n">plaintext</span><span class="p">)</span>
+</code></pre></div></div>
+
+<p>Running that prints:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>3233 3120 65537 2753
+2557 42
+</code></pre></div></div>
+
+<p>So <code class="language-plaintext highlighter-rouge">42</code> encrypts to <code class="language-plaintext highlighter-rouge">2557</code> and decrypts back to <code class="language-plaintext highlighter-rouge">42</code>. Notice that we can use the real-world public exponent <code class="language-plaintext highlighter-rouge">65537</code> even with this toy modulus. It works because <code class="language-plaintext highlighter-rouge">65537</code> and <code class="language-plaintext highlighter-rouge">phi</code> are still coprime; in fact <code class="language-plaintext highlighter-rouge">65537</code> is just <code class="language-plaintext highlighter-rouge">17</code> modulo <code class="language-plaintext highlighter-rouge">3120</code>, which is why a textbook often uses <code class="language-plaintext highlighter-rouge">e = 17</code> for this same example.</p>
+
+<p>Two things this demo cannot do: it cannot protect anything, and it cannot even hold a normal string. The integer value of a short word is already larger than <code class="language-plaintext highlighter-rouge">n = 3233</code>. Real RSA needs a much larger modulus, and it needs padding, which is what the next example uses.</p>
+
+<h2 id="the-real-world-version-rsa-2048-with-oaep">The real-world version: RSA-2048 with OAEP</h2>
+
+<p>In production you do not pick primes by hand, and you do not encrypt raw integers with <code class="language-plaintext highlighter-rouge">pow</code>. The Python <code class="language-plaintext highlighter-rouge">cryptography</code> library will generate a 2048-bit key and encrypt with OAEP, which is the padding scheme you want for RSA encryption. OAEP uses a mask generation function (MGF1) and a hash — SHA-256 in the example below — to turn the textbook formula into something that is safe to use on short messages.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">from</span> <span class="n">cryptography.hazmat.primitives.asymmetric</span> <span class="kn">import</span> <span class="n">rsa</span><span class="p">,</span> <span class="n">padding</span>
+<span class="kn">from</span> <span class="n">cryptography.hazmat.primitives</span> <span class="kn">import</span> <span class="n">hashes</span>
+
+<span class="n">private_key</span> <span class="o">=</span> <span class="n">rsa</span><span class="p">.</span><span class="nf">generate_private_key</span><span class="p">(</span>
+    <span class="n">public_exponent</span><span class="o">=</span><span class="mi">65537</span><span class="p">,</span>
+    <span class="n">key_size</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">public_key</span> <span class="o">=</span> <span class="n">private_key</span><span class="p">.</span><span class="nf">public_key</span><span class="p">()</span>
+
+<span class="n">message</span> <span class="o">=</span> <span class="sa">b</span><span class="sh">"</span><span class="s">Hello from RSA-2048</span><span class="sh">"</span>
+<span class="n">ciphertext</span> <span class="o">=</span> <span class="n">public_key</span><span class="p">.</span><span class="nf">encrypt</span><span class="p">(</span>
+    <span class="n">message</span><span class="p">,</span>
+    <span class="n">padding</span><span class="p">.</span><span class="nc">OAEP</span><span class="p">(</span>
+        <span class="n">mgf</span><span class="o">=</span><span class="n">padding</span><span class="p">.</span><span class="nc">MGF1</span><span class="p">(</span><span class="n">algorithm</span><span class="o">=</span><span class="n">hashes</span><span class="p">.</span><span class="nc">SHA256</span><span class="p">()),</span>
+        <span class="n">algorithm</span><span class="o">=</span><span class="n">hashes</span><span class="p">.</span><span class="nc">SHA256</span><span class="p">(),</span>
+        <span class="n">label</span><span class="o">=</span><span class="bp">None</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">plaintext</span> <span class="o">=</span> <span class="n">private_key</span><span class="p">.</span><span class="nf">decrypt</span><span class="p">(</span>
+    <span class="n">ciphertext</span><span class="p">,</span>
+    <span class="n">padding</span><span class="p">.</span><span class="nc">OAEP</span><span class="p">(</span>
+        <span class="n">mgf</span><span class="o">=</span><span class="n">padding</span><span class="p">.</span><span class="nc">MGF1</span><span class="p">(</span><span class="n">algorithm</span><span class="o">=</span><span class="n">hashes</span><span class="p">.</span><span class="nc">SHA256</span><span class="p">()),</span>
+        <span class="n">algorithm</span><span class="o">=</span><span class="n">hashes</span><span class="p">.</span><span class="nc">SHA256</span><span class="p">(),</span>
+        <span class="n">label</span><span class="o">=</span><span class="bp">None</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+<span class="nf">print</span><span class="p">(</span><span class="n">private_key</span><span class="p">.</span><span class="n">key_size</span><span class="p">)</span>  <span class="c1"># 2048
+</span><span class="nf">print</span><span class="p">(</span><span class="n">plaintext</span><span class="p">)</span>             <span class="c1"># b'Hello from RSA-2048'
+</span></code></pre></div></div>
+
+<p>I ran this as written. It generated a 2048-bit key with <code class="language-plaintext highlighter-rouge">e = 65537</code>, produced a 256-byte ciphertext, and decrypted back to the original message. The ciphertext itself will be different every time you run it. That is a feature of OAEP: the padding is randomized, so encrypting the same message twice does not give an attacker a deterministic fingerprint.</p>
+
+<h2 id="practical-points">Practical points</h2>
+
+<p><strong>Why 2048 bits?</strong> The “2048” is the size of <code class="language-plaintext highlighter-rouge">n</code> in bits — a number with about 617 decimal digits, made from two primes of roughly 1024 bits each. That size is widely treated as the current baseline. It corresponds to about 112 bits of classical security. RSA-1024 is no longer considered adequate. RSA-3072 (about 128-bit security) and RSA-4096 are used when you want more margin, or when a standard or a customer asks for it.</p>
+
+<p>NIST’s current final guidance in SP 800-131A still treats 2048-bit RSA as acceptable. Its October 2026 report on the post-quantum transition, <a href="https://csrc.nist.gov/pubs/ir/8547/final">IR 8547</a>, lays out the longer path: quantum-vulnerable public-key cryptography is planned to be deprecated after 2030 and disallowed under NIST standards and guidelines after 2035. Federal high-value and high-impact systems are on an even earlier clock. Bigger RSA keys buy you more classical margin; they do not solve the quantum problem.</p>
+
+<p><strong>Padding is mandatory.</strong> Textbook RSA — just <code class="language-plaintext highlighter-rouge">c = m^e mod n</code> — is insecure. It is deterministic, it is malleable, and small or structured messages leak. OAEP exists to prevent those attacks. If you are signing rather than encrypting, the modern choice is PSS, not a raw signature and not PKCS#1 v1.5 if you can avoid it. If a library offers a “raw” or “textbook” RSA mode, do not use it.</p>
+
+<p><strong>Hybrid encryption with AES.</strong> RSA is the wrong tool for encrypting a file, a database row, or a long message. A 2048-bit key with OAEP and SHA-256 can only wrap about 190 bytes. The usual design is hybrid encryption: generate a random AES key, encrypt the real data with AES-GCM (or another authenticated symmetric cipher), and use RSA only to encrypt that AES key. TLS and most “encrypt this with their public key” features you meet in the wild are doing some version of that. RSA wraps the key; AES carries the payload.</p>
+
+<p><strong>The quantum threat, and what comes next.</strong> A sufficiently large, fault-tolerant quantum computer running Shor’s algorithm could factor <code class="language-plaintext highlighter-rouge">n</code> and recover the private key. That machine does not exist today, and last week’s rumor cycle did not change that. What <em>is</em> already a practical concern is harvest-now-decrypt-later: an attacker can record ciphertext today and wait until a future quantum computer, or some other breakthrough, makes it readable. Data that needs to stay secret for many years should not be betting on RSA remaining hard forever.</p>
+
+<p>That is why the industry is moving toward post-quantum algorithms. NIST has already standardized <a href="https://csrc.nist.gov/pubs/fips/203/final">ML-KEM</a> (FIPS 203, the Kyber design) for key encapsulation and <a href="https://csrc.nist.gov/pubs/fips/204/final">ML-DSA</a> (FIPS 204, the Dilithium design) for signatures. They are meant to run on the computers we have now, and to resist both classical attacks and Shor’s algorithm. The Anthropic result from last week is a reminder that post-quantum crypto is still an active research area, and that migration plans may need to keep up as the analysis improves. The destination, though, is still post-quantum cryptography — not “stay on RSA forever.”</p>
+
+<h2 id="closing-thought">Closing thought</h2>
+
+<p>Last week’s scare was a reminder, not an obituary. RSA-2048 still holds against the computers we actually have, and there is still no public evidence that it has been broken. But a lot of the internet’s trust still rests on the difficulty of factoring one large number, and that is not a foundation we should expect to last indefinitely.</p>
+
+<p>If you understand the padlock, the primes, and why padding and hybrid encryption exist, you are in a much better place to decide where 2048-bit RSA is still fine, where a larger key is worth it, and where you should already be planning a move to ML-KEM, ML-DSA, or a hybrid of classical and post-quantum schemes.</p>]]></content><author><name></name></author><category term="instructional" /><category term="security" /><category term="cryptography" /><category term="rsa" /><summary type="html"><![CDATA[]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://dkarim.com/assets/images/2026-12-01-rsa-2048-encryption-explained/rsa-2048-encryption-hero.jpg" /><media:content medium="image" url="https://dkarim.com/assets/images/2026-12-01-rsa-2048-encryption-explained/rsa-2048-encryption-hero.jpg" xmlns:media="http://search.yahoo.com/mrss/" /></entry><entry><title type="html">OAuth, Authentication vs Authorization, and Google Login in Next.js</title><link href="https://dkarim.com/oauth-authentication-vs-authorization-and-google-login-in-nextjs/" rel="alternate" type="text/html" title="OAuth, Authentication vs Authorization, and Google Login in Next.js" /><published>2026-11-08T00:00:00+00:00</published><updated>2026-11-08T00:00:00+00:00</updated><id>https://dkarim.com/oauth-authentication-vs-authorization-and-google-login-in-nextjs</id><content type="html" xml:base="https://dkarim.com/oauth-authentication-vs-authorization-and-google-login-in-nextjs/"><![CDATA[<p><img src="/assets/images/2026-11-08-oauth-authentication-vs-authorization-and-google-login-in-nextjs/header.jpg" alt="" style="border-radius: 20px;" /></p>
 
 <p>Login, OAuth, authentication, and authorization get used as if they mean the same thing. They do not, and treating them as one idea is how you end up with an app that can sign someone in but has no clear answer for what that person is allowed to do.</p>
 
@@ -1136,12 +1288,4 @@ gem <span class="nb">install </span>bundler:2.5.7
 
 <span class="c"># I keep all shell alias commands in .alias_list</span>
 ~/.alias_list
-</code></pre></div></div>]]></content><author><name></name></author><category term="instructional" /><summary type="html"><![CDATA[]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://dkarim.com/assets/images/2025-03-01-macbook-setup-steps/macbookpro_vscode.png" /><media:content medium="image" url="https://dkarim.com/assets/images/2025-03-01-macbook-setup-steps/macbookpro_vscode.png" xmlns:media="http://search.yahoo.com/mrss/" /></entry><entry><title type="html">Web3 Smart Contracts</title><link href="https://dkarim.com/web3-smart-contracts/" rel="alternate" type="text/html" title="Web3 Smart Contracts" /><published>2024-12-01T12:00:00+00:00</published><updated>2024-12-01T12:00:00+00:00</updated><id>https://dkarim.com/web3-smart-contracts</id><content type="html" xml:base="https://dkarim.com/web3-smart-contracts/"><![CDATA[<p><img src="/assets/images/bocacontracts-main.png" alt="Alt text for the image" style="float: left; width: 400px; margin-right: 25px; margin-bottom: 10px;" /></p>
-
-<p>Boca Contracts is a platform that allows anyone to deploy Web3 Smart Contracts based on a set of pre-defined templates. Anyone visiting the site can deploy a smart contract to any of several blockchains.</p>
-
-<p>Boca Contracts is a NextJS application that is deployed on AWS via terraform. It is composed of EC2 instances, load balancers, and an RDS database.</p>
-
-<p>The project is made up of the infrastructure code, the front end code, the application itself, and the Solidity contracts. For now, the application holds contracts in Ethereum (mainnet and Sepolia) and BNB Smart Chain.</p>
-
-<p>The finished product can be seen here: <a href="https://bocacontracts.com" target="_blank" rel="noopener noreferrer">Boca Contracts Home Page</a></p>]]></content><author><name></name></author><category term="projects" /><category term="web3" /><summary type="html"><![CDATA[]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://dkarim.com/assets/images/bocacontracts-main.png" /><media:content medium="image" url="https://dkarim.com/assets/images/bocacontracts-main.png" xmlns:media="http://search.yahoo.com/mrss/" /></entry></feed>
+</code></pre></div></div>]]></content><author><name></name></author><category term="instructional" /><summary type="html"><![CDATA[]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://dkarim.com/assets/images/2025-03-01-macbook-setup-steps/macbookpro_vscode.png" /><media:content medium="image" url="https://dkarim.com/assets/images/2025-03-01-macbook-setup-steps/macbookpro_vscode.png" xmlns:media="http://search.yahoo.com/mrss/" /></entry></feed>
