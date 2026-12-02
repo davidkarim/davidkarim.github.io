@@ -30,7 +30,12 @@ jobs:
           gem install bundler
           bundle install
       
+      # head.html includes GA4 only when Jekyll's environment is production.
+      # GitHub Pages sets that itself; this custom build does not, so set it
+      # here or the gtag snippet is stripped from the HTML published to gh-pages.
       - name: Build site
+        env:
+          JEKYLL_ENV: production
         run: bundle exec jekyll build
       
       - name: Debug - List generated files
